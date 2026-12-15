@@ -51,6 +51,11 @@ return [
             'client_id' => env('FIB_PAYOUT_CLIENT_ID'),
             'client_secret' => env('FIB_PAYOUT_CLIENT_SECRET'),
         ],
+
+        'admin' => [
+            'username' => env('DEMO_ADMIN_USERNAME'),
+            'password' => env('DEMO_ADMIN_PASSWORD'),
+        ],
     ],
 
 
