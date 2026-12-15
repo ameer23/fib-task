@@ -82,11 +82,25 @@
                             IQD
                         </h4>
 
-                        <button
-                            class="btn btn-primary w-100 mt-3"
-                            disabled>
-                            Checkout (Coming Next)
-                        </button>
+
+                        <form action="{{ route('checkout.store') }}"
+                              method="POST"
+                              class="mt-3">
+
+                            @csrf
+
+                            <input type="hidden"
+                                   name="product_id"
+                                   value="{{ $product['id'] }}">
+
+                            <input type="hidden"
+                                   name="checkout_key"
+                                   value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                Checkout
+                            </button>
+                        </form>
 
                     </div>
 

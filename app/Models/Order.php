@@ -14,6 +14,7 @@ class Order extends Model
         'currency',
         'status',
         'paid_at',
+        'checkout_key',
     ];
 
     protected function casts(): array
