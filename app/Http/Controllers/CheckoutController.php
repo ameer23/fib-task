@@ -24,6 +24,8 @@ class CheckoutController extends Controller
             'checkout_key' => ['required', 'uuid'],
         ]);
 
+
+
         $productId = (int) $validated['product_id'];
         $product = $products[$productId];
 
@@ -43,12 +45,17 @@ class CheckoutController extends Controller
         if ($order->product_id !== $productId) {
             abort(409, 'Checkout request conflict.');
         }
-
+        $request->session()->put("checkout_order_{$order->id}", true);
         return redirect()->route('checkout.show', $order);
     }
 
     public function show(Order $order): View
     {
+        abort_unless(
+            session("checkout_order_{$order->id}", false),
+            403
+        );
+
         return view('checkout.show', compact('order'));
     }
 }

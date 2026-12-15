@@ -66,10 +66,26 @@
                 </span>
             </div>
 
-            <button class="btn btn-primary w-100 mt-4"
-                    disabled>
-                Pay with FIB (Next Step)
-            </button>
+
+            @if($order->status !== 'PAID')
+                <form action="{{ route('payments.store', $order) }}"
+                      method="POST"
+                      class="mt-4"
+                      onsubmit="this.querySelector('button').disabled = true;">
+
+                    @csrf
+
+                    <button type="submit"
+                            class="btn btn-primary w-100">
+                        Pay with FIB
+                    </button>
+                </form>
+            @else
+                <div class="alert alert-success mt-4">
+                    This order has already been paid.
+                </div>
+            @endif
+
 
             <p class="text-muted small text-center mt-3 mb-0">
                 Test environment only. No real money.
