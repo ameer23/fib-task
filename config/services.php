@@ -35,4 +35,23 @@ return [
         ],
     ],
 
+
+    'fib' => [
+        'base_url' => env(
+            'FIB_BASE_URL',
+            'https://fib.stage.fib.iq'
+        ),
+
+        'payment' => [
+            'client_id' => env('FIB_PAYMENT_CLIENT_ID'),
+            'client_secret' => env('FIB_PAYMENT_CLIENT_SECRET'),
+        ],
+
+        'payout' => [
+            'client_id' => env('FIB_PAYOUT_CLIENT_ID'),
+            'client_secret' => env('FIB_PAYOUT_CLIENT_SECRET'),
+        ],
+    ],
+
+
 ];
