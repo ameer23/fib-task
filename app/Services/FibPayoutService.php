@@ -41,18 +41,21 @@ class FibPayoutService
             ]);
 
 
+
         if (!$response->successful()) {
-            Log::warning('FIB payout creation rejected', [
+            Log::warning('FIB payout creation failed', [
                 'http_status' => $response->status(),
-                'error' => $response->json('error'),
-                'error_description' => $response->json('error_description'),
+                'fib_error_code' => data_get(
+                    $response->json(),
+                    'errors.0.code'
+                ),
+                'trace_id' => $response->json('traceId'),
             ]);
 
-            throw new RuntimeException(
-                'FIB payout creation failed with HTTP '
-                . $response->status()
-            );
+
+            $response->throw();
         }
+
 
 
         $data = $response->json();

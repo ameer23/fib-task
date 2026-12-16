@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
+use App\Exceptions\FibAuthenticationException;
 
 class PaymentController extends Controller
 {
@@ -101,6 +102,26 @@ class PaymentController extends Controller
                 'expires_at' => $data['validUntil'] ?? null,
                 'status' => 'UNPAID',
             ]);
+
+
+        } catch (FibAuthenticationException $exception) {
+
+            // Authentication failed before payment creation.
+            // No protected create-payment request was sent.
+            $attempt->update([
+                'status' => 'AUTH_FAILED',
+            ]);
+
+            report($exception);
+
+            return redirect()
+                ->route('payments.show', $attempt)
+                ->with(
+                    'error',
+                    'Unable to authenticate with FIB. ' .
+                    'Payment was not initiated.'
+                );
+
         } catch (Throwable $exception) {
             // Do not blindly retry. FIB may have created
             // a payment before the request failed.

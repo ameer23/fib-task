@@ -97,6 +97,28 @@
                     FIB reports that this payout failed.
                 </div>
 
+
+            @elseif($payout->status === 'CREATE_AUTH_FAILED')
+                <div class="alert alert-danger">
+                    FIB authentication failed before payout creation.
+                </div>
+
+            @elseif($payout->status === 'AUTHORIZE_AUTH_FAILED')
+                <div class="alert alert-warning">
+                    The payout was created, but authorization
+                    could not start because authentication failed.
+                    Verify the current transaction status before retrying.
+                </div>
+
+
+
+            @elseif($payout->status === 'CREATE_REJECTED')
+                <div class="alert alert-danger">
+                    FIB rejected the payout creation request.
+                    No successful payout creation was confirmed.
+                </div>
+
+
             @elseif($payout->status === 'AUTHORIZATION_REJECTED')
                 <div class="alert alert-warning">
                     FIB rejected the authorization request.

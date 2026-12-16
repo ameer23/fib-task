@@ -56,6 +56,12 @@ return [
             'username' => env('DEMO_ADMIN_USERNAME'),
             'password' => env('DEMO_ADMIN_PASSWORD'),
         ],
+
+        'auth_base_url' => env(
+            'FIB_AUTH_BASE_URL',
+            'https://fib-stage.fib.iq'
+        ),
+
     ],
 
 

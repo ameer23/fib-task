@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use App\Models\Payout;
 use App\Services\FibPayoutService;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
-use Illuminate\Http\Client\RequestException;
+use App\Exceptions\FibAuthenticationException;
 
 class PayoutController extends Controller
 {
@@ -23,7 +25,8 @@ class PayoutController extends Controller
     {
         $data = $request->validate([
             'target_iban' => [
-                'required', 'string',
+                'required',
+                'string',
                 'regex:/^IQ[0-9]{2}[A-Z0-9]{19}$/',
             ],
             'amount' => ['required', 'integer', 'min:1', 'max:10000000'],
@@ -57,48 +60,97 @@ class PayoutController extends Controller
         FibPayoutService $fib
     ): RedirectResponse {
 
-        // Only one request can reserve this payout.
-        $reserved = Payout::whereKey($payout->id)
+        // STEP 1: Reserve this payout exactly once locally.
+        $reserved = Payout::query()
+            ->whereKey($payout->id)
             ->where('status', 'REVIEW')
-            ->update(['status' => 'CREATING']);
-
-        try {
-            $fib->authorize($payout->fib_payout_id);
-
-            // FIB accepted the authorization request.
-            // We still need to verify the final bank status.
-            $payout->update([
-                'status' => 'VERIFYING',
+            ->update([
+                'status' => 'CREATING',
             ]);
+
+        if ($reserved !== 1) {
+            return redirect()
+                ->route('payouts.show', $payout)
+                ->with(
+                    'error',
+                    'This payout has already been submitted.'
+                );
+        }
+
+        // STEP 2: Create the payout at FIB.
+        try {
+            $data = $fib->create(
+                (int) $payout->amount,
+                $payout->target_iban,
+                $payout->description
+            );
+
+            $payout->update([
+                'fib_payout_id' => $data['payoutId'],
+                'status' => 'CREATED',
+            ]);
+
+
+        } catch (FibAuthenticationException $e) {
+
+            $payout->update([
+                'status' => 'CREATE_AUTH_FAILED',
+            ]);
+
+            report($e);
+
+            return redirect()
+                ->route('payouts.show', $payout)
+                ->with(
+                    'error',
+                    'FIB authentication failed. ' .
+                    'Payout creation was not initiated.'
+                );
+
 
         } catch (RequestException $e) {
 
-            if ($e->response->clientError()) {
-                // FIB explicitly rejected the request.
-                // We must still retrieve the transaction status.
-                $payout->update([
-                    'status' => 'AUTHORIZATION_REJECTED',
-                ]);
-            } else {
-                // A server-side failure may have occurred
-                // after the bank received the request.
-                $payout->update([
-                    'status' => 'AUTHORIZE_UNKNOWN',
-                ]);
-            }
+            $rejected = $e->response->clientError();
+
+            $payout->update([
+                'status' => $rejected
+                    ? 'CREATE_REJECTED'
+                    : 'CREATE_UNKNOWN',
+            ]);
+
+            return redirect()
+                ->route('payouts.show', $payout)
+                ->with(
+                    'error',
+                    $rejected
+                        ? 'FIB rejected the payout creation request.'
+                        : 'Payout creation could not be confirmed.'
+                );
 
         } catch (Throwable $e) {
 
             report($e);
 
-            // Network failure or another uncertain error.
-            // Never automatically retry authorization.
+            // A network or unexpected failure may leave
+            // the transaction outcome uncertain.
             $payout->update([
-                'status' => 'AUTHORIZE_UNKNOWN',
+                'status' => 'CREATE_UNKNOWN',
             ]);
+
+            return redirect()
+                ->route('payouts.show', $payout)
+                ->with(
+                    'error',
+                    'Payout creation could not be confirmed.'
+                );
         }
 
-        return redirect()->route('payouts.show', $payout);
+        return redirect()
+            ->route('payouts.show', $payout)
+            ->with(
+                'success',
+                'Payout created at FIB.'
+            );
     }
 
     public function refresh(

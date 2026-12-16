@@ -82,6 +82,15 @@
                     Payment creation is processing.
                 </div>
 
+
+            @elseif($attempt->status === 'AUTH_FAILED')
+
+                <div class="alert alert-danger">
+                    FIB authentication is currently unavailable.
+                    No payment was initiated.
+                </div>
+
+
             @elseif($attempt->status === 'UNKNOWN')
 
                 <div class="alert alert-warning">
