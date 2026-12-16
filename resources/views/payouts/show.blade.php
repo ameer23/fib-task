@@ -97,6 +97,13 @@
                     FIB reports that this payout failed.
                 </div>
 
+            @elseif($payout->status === 'AUTHORIZATION_REJECTED')
+                <div class="alert alert-warning">
+                    FIB rejected the authorization request.
+                    Check the transaction status before taking
+                    any further action.
+                </div>
+
             @elseif(str_contains($payout->status, 'UNKNOWN'))
                 <div class="alert alert-warning">
                     The outcome is uncertain.

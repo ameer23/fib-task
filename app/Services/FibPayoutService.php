@@ -4,6 +4,8 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Illuminate\Support\Facades\Log;
+
 
 class FibPayoutService
 {
@@ -38,9 +40,20 @@ class FibPayoutService
                 'description' => $description,
             ]);
 
+
         if (!$response->successful()) {
-            throw new RuntimeException('FIB payout creation failed.');
+            Log::warning('FIB payout creation rejected', [
+                'http_status' => $response->status(),
+                'error' => $response->json('error'),
+                'error_description' => $response->json('error_description'),
+            ]);
+
+            throw new RuntimeException(
+                'FIB payout creation failed with HTTP '
+                . $response->status()
+            );
         }
+
 
         $data = $response->json();
 
@@ -55,27 +68,40 @@ class FibPayoutService
         return $data;
     }
 
+
     public function authorize(string $payoutId): void
     {
         $token = $this->auth->getToken('payout');
 
+        $url = $this->endpoint(
+            '/protected/v1/payouts/'
+            . rawurlencode($payoutId)
+            . '/authorize'
+        );
+
         $response = Http::withToken($token)
             ->acceptJson()
             ->timeout(20)
-            ->post(
-                $this->endpoint(
-                    '/protected/v1/payouts/'
-                    . rawurlencode($payoutId)
-                    . '/authorize'
-                )
-            );
+            ->post($url);
 
         if (!$response->successful()) {
-            throw new RuntimeException(
-                'FIB payout authorization failed.'
-            );
+            $data = $response->json();
+
+            Log::warning('FIB payout authorization rejected', [
+                'http_status' => $response->status(),
+                'fib_error_code' => data_get(
+                    $data,
+                    'errors.0.code'
+                ),
+                'trace_id' => data_get($data, 'traceId'),
+            ]);
+
+            // Throws Laravel's RequestException,
+            // preserving the HTTP response status.
+            $response->throw();
         }
     }
+
 
     public function details(string $payoutId): array
     {
