@@ -37,6 +37,7 @@ return [
 
 
     'fib' => [
+        'auth_base_url' => env('FIB_AUTH_BASE_URL', 'https://fib-stage.fib.iq'),
         'base_url' => env(
             'FIB_BASE_URL',
             'https://fib.stage.fib.iq'
