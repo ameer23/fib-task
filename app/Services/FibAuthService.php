@@ -29,7 +29,7 @@ class FibAuthService
             return $cachedToken;
         }
 
-        $url = rtrim(config('services.fib.base_url'), '/')
+        $url = rtrim(config('services.fib.auth_base_url'), '/')
             . '/auth/realms/fib-online-shop/protocol/openid-connect/token';
 
         $response = Http::asForm()
