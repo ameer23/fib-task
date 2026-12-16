@@ -145,12 +145,82 @@ class PayoutController extends Controller
                 );
         }
 
+
+        // STEP 3: Reserve payout authorization.
+        // Only a successfully created payout can be authorized.
+        $reserved = Payout::query()
+            ->whereKey($payout->id)
+            ->where('status', 'CREATED')
+            ->where('fib_payout_id', $payout->fib_payout_id)
+            ->update([
+                'status' => 'AUTHORIZING',
+            ]);
+
+        if ($reserved !== 1) {
+            return redirect()
+                ->route('payouts.show', $payout)
+                ->with(
+                    'error',
+                    'Payout authorization could not be reserved.'
+                );
+        }
+
+        // STEP 4: Send authorization to FIB.
+        try {
+            $fib->authorize($payout->fib_payout_id);
+
+            // The authorization request was accepted.
+            // We still need to verify the final status.
+            $payout->update([
+                'status' => 'VERIFYING',
+            ]);
+
+        } catch (FibAuthenticationException $e) {
+            report($e);
+
+            // No authorization request was sent.
+            $payout->update([
+                'status' => 'AUTHORIZE_AUTH_FAILED',
+            ]);
+
+        } catch (RequestException $e) {
+
+            // 4xx means FIB explicitly rejected the request.
+            // 5xx leaves the outcome uncertain.
+            $payout->update([
+                'status' => $e->response->clientError()
+                    ? 'AUTHORIZATION_REJECTED'
+                    : 'AUTHORIZE_UNKNOWN',
+            ]);
+
+        } catch (Throwable $e) {
+            report($e);
+
+            // The request may have reached FIB.
+            // Never automatically retry authorization.
+            $payout->update([
+                'status' => 'AUTHORIZE_UNKNOWN',
+            ]);
+        }
+
+        // STEP 5: Show the result.
+
         return redirect()
             ->route('payouts.show', $payout)
             ->with(
                 'success',
-                'Payout created at FIB.'
+                $payout->status === 'VERIFYING'
+                    ? 'FIB accepted the authorization request. Verify the final status.'
+                    : null
+            )
+            ->with(
+                'error',
+                $payout->status !== 'VERIFYING'
+                    ? 'Authorization was not confirmed. Check the payout status with FIB.'
+                    : null
             );
+
+
     }
 
     public function refresh(
@@ -210,7 +280,7 @@ class PayoutController extends Controller
                 $locked = Payout::lockForUpdate()
                     ->findOrFail($payout->id);
 
-                if ($locked->status === 'AUTHORIZED') {
+                if (in_array($locked->status, ['AUTHORIZED', 'FAILED'], true)) {
                     return;
                 }
 
